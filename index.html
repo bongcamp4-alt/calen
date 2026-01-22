@@ -1,0 +1,241 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zenith Calendar Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/date-fns@4.1.0/cdn.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', 'Noto Sans KR', sans-serif; overflow: hidden; background: white; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #cbd5e1; }
+        /* 스트림릿 iframe 높이 최적화 */
+        #app { height: 100vh; width: 100vw; }
+    </style>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@^19.2.3",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "date-fns": "https://esm.sh/date-fns@^4.1.0",
+    "date-fns/": "https://esm.sh/date-fns@^4.1.0/",
+    "lucide-react": "https://esm.sh/lucide-react@^0.562.0"
+  }
+}
+</script>
+</head>
+<body class="bg-white text-slate-900">
+    <div id="app" class="flex h-screen overflow-hidden">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="transition-all duration-500 ease-in-out border-r border-slate-200 bg-slate-50 flex flex-col shadow-2xl z-30 w-[480px]">
+            <div class="p-6 flex items-center justify-between bg-white border-b border-slate-200">
+                <div class="flex items-center gap-3 font-black text-slate-800">
+                    <i data-lucide="calendar" class="text-blue-600 w-7 h-7"></i>
+                    <span class="text-xl tracking-tighter">중요 일정 요약</span>
+                </div>
+                <button onclick="toggleSidebar()" class="p-2 hover:bg-slate-100 rounded-full transition-colors">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            <div id="sidebar-content" class="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-20 scroll-smooth"></div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col h-full bg-white relative">
+            <header class="flex items-center justify-between px-10 py-10 bg-white border-b border-slate-200 z-10 shadow-sm">
+                <div class="flex items-center w-1/4 gap-6">
+                    <button id="menu-btn" onclick="toggleSidebar()" class="hidden p-3 hover:bg-slate-100 rounded-2xl border-2 border-slate-100 transition-all shadow-md active:scale-95">
+                        <i data-lucide="menu" class="w-7 h-7"></i>
+                    </button>
+                    <span id="header-year" class="text-3xl font-black text-slate-400 whitespace-nowrap tracking-tighter select-none"></span>
+                </div>
+                <div class="flex-1 flex justify-center">
+                    <h1 id="header-month" class="text-7xl font-black text-slate-900 tracking-tighter drop-shadow-sm"></h1>
+                </div>
+                <div class="flex items-center justify-end w-1/4 gap-4">
+                    <button onclick="goToToday()" class="px-8 py-4 text-lg font-black text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-2xl transition-all border-2 border-blue-200 shadow-md active:scale-90">오늘</button>
+                </div>
+            </header>
+
+            <!-- Toolbar -->
+            <div class="flex flex-wrap items-center gap-2 p-3 bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+                <div id="symbol-buttons" class="flex items-center bg-slate-100 rounded-lg p-1"></div>
+                <div class="h-6 w-px bg-slate-300 mx-1"></div>
+                <div class="flex items-center gap-1 bg-slate-50 p-1 rounded-lg">
+                    <button id="btn-bold" onclick="toggleFormat('isBold')" class="p-2 rounded text-slate-400 hover:text-slate-600"><i data-lucide="bold" class="w-[18px]"></i></button>
+                    <button id="btn-italic" onclick="toggleFormat('isItalic')" class="p-2 rounded text-slate-400 hover:text-slate-600"><i data-lucide="italic" class="w-[18px]"></i></button>
+                    <button id="btn-underline" onclick="toggleFormat('isUnderline')" class="p-2 rounded text-slate-400 hover:text-slate-600"><i data-lucide="underline" class="w-[18px]"></i></button>
+                </div>
+                <div class="h-6 w-px bg-slate-300 mx-1"></div>
+                <div class="flex items-center gap-2 bg-slate-100 rounded-lg px-3 py-1.5 border border-slate-200">
+                    <span class="text-xs font-bold text-slate-500">글자색</span>
+                    <select id="color-select" onchange="updateFormat('color', this.value)" class="text-sm font-bold bg-transparent border-none outline-none cursor-pointer">
+                        <option value="text-slate-900">검정</option>
+                        <option value="text-red-500">빨강</option>
+                        <option value="text-blue-500">파랑</option>
+                        <option value="text-emerald-500">초록</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-7 bg-slate-50 border-b-2 border-slate-200 shadow-inner relative z-10">
+                <div class="py-5 text-center text-sm font-black tracking-widest text-red-500">일</div>
+                <div class="py-5 text-center text-sm font-black tracking-widest text-slate-400">월</div>
+                <div class="py-5 text-center text-sm font-black tracking-widest text-slate-400">화</div>
+                <div class="py-5 text-center text-sm font-black tracking-widest text-slate-400">수</div>
+                <div class="py-5 text-center text-sm font-black tracking-widest text-slate-400">목</div>
+                <div class="py-5 text-center text-sm font-black tracking-widest text-slate-400">금</div>
+                <div class="py-5 text-center text-sm font-black tracking-widest text-blue-500">토</div>
+            </div>
+
+            <div id="main-grid" class="flex-1 overflow-y-auto custom-scrollbar bg-slate-100">
+                <div id="weeks-container" class="grid grid-cols-7 min-h-full gap-px bg-slate-300"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const SYMBOLS = ['★', '●', '◆', '■', '▲', '♥', '✔', '!', '?'];
+        let schedules = [];
+        let formatting = { color: 'text-slate-900', fontSize: 'text-sm', isBold: false, isItalic: false, isUnderline: false, symbol: '' };
+        let currentDate = new Date();
+
+        function init() {
+            // 로드: 웹 배포 시에는 로컬 스토리지 데이터 사용
+            const saved = localStorage.getItem('zenith_schedules');
+            if (saved) schedules = JSON.parse(saved);
+
+            renderSymbols();
+            renderSidebar();
+            renderMainGrid();
+            lucide.createIcons();
+        }
+
+        function saveSchedules() {
+            localStorage.setItem('zenith_schedules', JSON.stringify(schedules));
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const menuBtn = document.getElementById('menu-btn');
+            sidebar.classList.toggle('w-[480px]');
+            sidebar.classList.toggle('w-0');
+            sidebar.classList.toggle('overflow-hidden');
+            menuBtn.classList.toggle('hidden', sidebar.classList.contains('w-[480px]'));
+        }
+
+        function renderSymbols() {
+            const container = document.getElementById('symbol-buttons');
+            container.innerHTML = SYMBOLS.map(s => `
+                <button onclick="setSymbol('${s}')" id="symbol-${s}" class="w-8 h-8 flex items-center justify-center rounded transition-all text-slate-500 hover:bg-slate-200">
+                    ${s}
+                </button>
+            `).join('');
+        }
+
+        function setSymbol(s) {
+            formatting.symbol = formatting.symbol === s ? '' : s;
+            SYMBOLS.forEach(sym => {
+                const btn = document.getElementById(`symbol-${sym}`);
+                btn.className = sym === formatting.symbol ? 
+                    'w-8 h-8 flex items-center justify-center rounded transition-all bg-white text-blue-600 shadow-md font-bold scale-110 z-10' : 
+                    'w-8 h-8 flex items-center justify-center rounded transition-all text-slate-500 hover:bg-slate-200';
+            });
+        }
+
+        function toggleFormat(prop) {
+            formatting[prop] = !formatting[prop];
+            const btn = document.getElementById(`btn-${prop.replace('is', '').toLowerCase()}`);
+            btn.className = formatting[prop] ? 
+                'p-2 rounded text-blue-600 bg-white shadow-sm ring-1 ring-blue-100' : 
+                'p-2 rounded text-slate-400 hover:text-slate-600';
+        }
+
+        function updateFormat(prop, val) { formatting[prop] = val; }
+
+        function renderSidebar() {
+            const container = document.getElementById('sidebar-content');
+            const months = Array.from({ length: 13 }).map((_, i) => dateFns.addMonths(dateFns.subMonths(new Date(), 6), i));
+            container.innerHTML = months.map(month => {
+                const start = dateFns.startOfWeek(dateFns.startOfMonth(month));
+                const end = dateFns.addDays(dateFns.startOfWeek(dateFns.endOfMonth(month)), 6);
+                const days = dateFns.eachDayOfInterval({ start, end });
+                return `
+                    <div class="space-y-6">
+                        <h3 class="text-2xl font-black text-slate-800 border-l-8 border-blue-600 pl-4">${dateFns.format(month, 'yyyy년 M월')}</h3>
+                        <div class="grid grid-cols-7 gap-px bg-slate-300 border-2 border-slate-300 rounded-2xl overflow-hidden shadow-lg">
+                            ${days.map(day => {
+                                const key = dateFns.format(day, 'yyyy-MM-dd');
+                                const daySchedules = schedules.filter(s => s.date === key && s.symbol !== '');
+                                return `<div class="min-h-[100px] bg-white flex flex-col items-center p-1.5 ${!dateFns.isSameMonth(day, month) ? 'opacity-20' : ''}">
+                                    <span class="text-[11px] font-black ${dateFns.isToday(day) ? 'bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center' : ''}">${dateFns.format(day, 'd')}</span>
+                                    <div class="flex flex-col gap-1 w-full mt-1">${daySchedules.slice(0, 3).map(s => `<div class="text-[8px] truncate bg-slate-50 px-1 border-l-2 border-blue-400">${s.symbol}${s.content}</div>`).join('')}</div>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderMainGrid() {
+            const container = document.getElementById('weeks-container');
+            const start = dateFns.startOfWeek(currentDate);
+            const days = Array.from({ length: 52 * 7 }).map((_, i) => dateFns.addDays(start, i));
+            document.getElementById('header-year').innerText = dateFns.format(currentDate, 'yyyy년');
+            document.getElementById('header-month').innerText = dateFns.format(currentDate, 'M월');
+
+            container.innerHTML = days.map(day => {
+                const key = dateFns.format(day, 'yyyy-MM-dd');
+                const daySchedules = schedules.filter(s => s.date === key);
+                const isToday = dateFns.isToday(day);
+                const dayIdx = day.getDay();
+                return `
+                    <div class="min-h-[250px] bg-white p-5 hover:bg-slate-50/50 relative flex flex-col group">
+                        <span class="text-xl font-black w-12 h-12 flex items-center justify-center rounded-2xl ${isToday ? 'bg-blue-600 text-white shadow-xl scale-110' : (dayIdx === 0 ? 'text-red-500' : (dayIdx === 6 ? 'text-blue-500' : 'text-slate-300'))}">${dateFns.format(day, 'd')}</span>
+                        <div class="space-y-3 mb-auto mt-4 overflow-y-auto custom-scrollbar">
+                            ${daySchedules.map(s => `<div onclick="removeSchedule('${s.id}')" class="cursor-pointer truncate rounded-xl px-4 py-2 border border-slate-100 shadow-sm ${s.style.color} ${s.style.isBold ? 'font-bold' : ''}">${s.symbol ? `<span class="mr-2 text-blue-500">${s.symbol}</span>`:''}${s.content}</div>`).join('')}
+                        </div>
+                        <div class="mt-4 bg-slate-100 rounded-xl px-4 py-2 flex items-center gap-2">
+                            ${formatting.symbol ? `<span class="text-blue-500 font-bold">${formatting.symbol}</span>`:''}
+                            <input type="text" onkeydown="handleInput(event, '${key}')" placeholder="할 일..." class="w-full bg-transparent text-sm focus:outline-none font-bold">
+                        </div>
+                        ${isToday ? '<div class="absolute top-0 left-0 right-0 h-2 bg-blue-600 rounded-b-xl"></div>':''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function handleInput(e, key) {
+            if (e.key === 'Enter' && e.target.value.trim()) {
+                schedules.push({ id: Math.random().toString(36).substr(2, 9), date: key, content: e.target.value.trim(), symbol: formatting.symbol, style: { ...formatting } });
+                e.target.value = '';
+                formatting.symbol = '';
+                saveSchedules();
+                renderSymbols();
+                renderMainGrid();
+                renderSidebar();
+            }
+        }
+
+        function removeSchedule(id) {
+            if (confirm('삭제할까요?')) {
+                schedules = schedules.filter(s => s.id !== id);
+                saveSchedules();
+                renderMainGrid();
+                renderSidebar();
+            }
+        }
+
+        function goToToday() { currentDate = new Date(); renderMainGrid(); }
+        init();
+    </script>
+</body>
+</html>

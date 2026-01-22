@@ -1,0 +1,6 @@
+
+{
+  "name": "Zenith PC Calendar",
+  "description": "Python 백엔드와 연동되는 강력한 로컬 데이터 기반 일정 관리 캘린더",
+  "requestFramePermissions": []
+}
